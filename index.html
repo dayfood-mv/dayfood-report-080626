@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Day Food B2B Pilot — Tokenized Order Pad · Design Doc</title>
-<meta name="description" content="Design doc (rev 3) for Day Food's B2B pilot: a tokenized Order Pad backed by canonical UOM data, replacing Viber transcription with a personalized URL per customer.">
+<title>Day Food B2B Pilot — Tokenized Order Pad · Design Doc (rev 4)</title>
+<meta name="description" content="Design doc rev 4 (2026-06-20) for Day Food's B2B pilot. Reflects shipped state: Phase A/B/C admin UI is live; pilot Order Pad is the remaining work; deployment cutover to self-hosted GitLab + 4GB VPS is pending.">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,6 +30,9 @@
     --out: #4B5563;        --out-bg: #F1F1ED;
     --risk: #B91C1C;       --risk-bg: #FEE2E2;
     --revised: #6D28D9;    --revised-bg: #F3E8FF;
+    --shipped: #0E6B3B;    --shipped-bg: #D1FADF;
+    --pending: #92400E;    --pending-bg: #FEF3C7;
+    --superseded: #4B5563; --superseded-bg: #ECECE6;
 
     --gate-green: #166534;   --gate-green-bg: #DCFCE7;
     --gate-yellow: #92400E;  --gate-yellow-bg: #FEF3C7;
@@ -344,6 +347,89 @@
   .pill-out { color: var(--out); background: var(--out-bg); border-color: rgba(75,85,99,.18); }
   .pill-risk { color: var(--risk); background: var(--risk-bg); border-color: rgba(185,28,28,.18); }
   .pill-revised { color: var(--revised); background: var(--revised-bg); border-color: rgba(109,40,217,.18); }
+  .pill-shipped { color: var(--shipped); background: var(--shipped-bg); border-color: rgba(14,107,59,.22); }
+  .pill-pending { color: var(--pending); background: var(--pending-bg); border-color: rgba(146,64,14,.20); }
+  .pill-superseded { color: var(--superseded); background: var(--superseded-bg); border-color: rgba(75,85,99,.22); text-decoration: line-through; text-decoration-color: rgba(75,85,99,.5); }
+
+  /* ---------- Status banner ---------- */
+  .status-banner {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 14px 18px;
+    border-radius: 8px;
+    border: 1px solid;
+    margin: 18px 0;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .status-banner .icon {
+    width: 12px; height: 12px; border-radius: 50%;
+    margin-top: 7px; flex-shrink: 0;
+  }
+  .status-banner.banner-red    { background: var(--gate-red-bg); border-color: rgba(153,27,27,.22); color: var(--gate-red); }
+  .status-banner.banner-red .icon    { background: var(--gate-red); }
+  .status-banner.banner-yellow { background: var(--gate-yellow-bg); border-color: rgba(146,64,14,.22); color: var(--gate-yellow); }
+  .status-banner.banner-yellow .icon { background: var(--gate-yellow); }
+  .status-banner.banner-green  { background: var(--gate-green-bg); border-color: rgba(22,101,52,.22); color: var(--gate-green); }
+  .status-banner.banner-green .icon  { background: var(--gate-green); }
+  .status-banner .body { color: var(--body); flex: 1; }
+  .status-banner .title {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 11.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  /* ---------- Since rev 3 strip ---------- */
+  .since-rev3 {
+    background: linear-gradient(180deg, var(--panel) 0%, var(--bg) 100%);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin: 40px 0 0;
+  }
+  .since-rev3 h2 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 22px;
+    color: var(--ink);
+    margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+  .since-rev3 .lede {
+    font-size: 14px;
+    color: var(--body-2);
+    margin: 0 0 18px;
+  }
+  .since-rev3 ul.timeline { list-style: none; padding-left: 0; margin: 0; }
+  .since-rev3 ul.timeline li {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 14px;
+    padding: 9px 0;
+    border-top: 1px dotted var(--border);
+    font-size: 14px;
+    align-items: baseline;
+  }
+  .since-rev3 ul.timeline li:first-child { border-top: none; }
+  .since-rev3 ul.timeline .status-cell { display: flex; align-items: center; gap: 6px; }
+  .since-rev3 ul.timeline .glyph { font-size: 14px; line-height: 1; }
+  .since-rev3 ul.timeline .glyph.done    { color: var(--shipped); }
+  .since-rev3 ul.timeline .glyph.pending { color: var(--pending); }
+  .since-rev3 ul.timeline .glyph.blocked { color: var(--gate-red); }
+  .since-rev3 ul.timeline .label {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .since-rev3 ul.timeline .desc { color: var(--body); }
+  .since-rev3 ul.timeline .desc strong { color: var(--ink); }
+  .since-rev3 ul.timeline .desc code { font-size: 12px; }
 
   /* ---------- Definitions ---------- */
   dl.defs {
@@ -702,11 +788,12 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="mark">Day Food B2B Pilot</div>
-      <div class="submark">design · rev 3 · 2026-06-08</div>
+      <div class="submark">design · rev 4 · 2026-06-20</div>
     </div>
 
     <nav id="toc">
       <div class="nav-label">Document</div>
+      <a href="#since-rev3">Since rev 3</a>
       <a href="#problem-statement">Problem Statement</a>
       <a href="#definitions">Definitions</a>
       <a href="#demand-evidence">Demand Evidence</a>
@@ -731,28 +818,51 @@
 
     <div class="legend">
       <div style="margin-bottom:8px;">Tag legend</div>
+      <div class="row"><span class="pill pill-shipped">Shipped</span><span>delivered to main</span></div>
+      <div class="row"><span class="pill pill-pending">Pending</span><span>not yet built</span></div>
+      <div class="row"><span class="pill pill-superseded">Superseded</span><span>replaced by as-built</span></div>
       <div class="row"><span class="pill pill-mvp">MVP-must</span><span>day-one critical</span></div>
       <div class="row"><span class="pill pill-in">In scope</span><span>included in pilot</span></div>
       <div class="row"><span class="pill pill-out">Out of scope</span><span>deferred / post-pilot</span></div>
-      <div class="row"><span class="pill pill-revised">Revised</span><span>changed since rev 1</span></div>
+      <div class="row"><span class="pill pill-revised">Revised</span><span>changed across revisions</span></div>
     </div>
   </aside>
 
   <main class="content">
 
     <header class="hero">
-      <div class="eyebrow">Design Document · Generated by /office-hours</div>
+      <div class="eyebrow">Design Document · Rev 4 reflects shipped state as of 2026-06-20</div>
       <h1>Day Food B2B Pilot — Tokenized Order Pad with Canonical UOM Foundation</h1>
-      <p class="subtitle">A 1–2 customer wedge that replaces Viber transcription with a personalized URL per customer, backed by a per-product canonical UOM layer at the sync boundary.</p>
+      <p class="subtitle">A 1–2 customer wedge that replaces Viber transcription with a personalized URL per customer. Phase A/B/C admin UI is live; the pilot Order Pad is the remaining work; deployment cutover to self-hosted GitLab + 4GB VPS is pending.</p>
 
       <div class="meta-strip">
-        <div class="cell"><span class="k">Status</span><span class="v">Draft (rev 3, after spec review)</span></div>
+        <div class="cell"><span class="k">Status</span><span class="v">Live build (rev 4, as-shipped)</span></div>
         <div class="cell"><span class="k">Mode</span><span class="v">Intrapreneurship</span></div>
         <div class="cell"><span class="k">Branch</span><span class="v"><code>production</code></span></div>
         <div class="cell"><span class="k">Repo</span><span class="v"><code>dayfood-mv/dayfood-catalogue</code></span></div>
-        <div class="cell"><span class="k">Date</span><span class="v">2026-06-08</span></div>
+        <div class="cell"><span class="k">Date</span><span class="v">2026-06-20 (rev 3: 2026-06-08)</span></div>
       </div>
     </header>
+
+    <!-- ========== SINCE REV 3 ========== -->
+    <section class="since-rev3" id="since-rev3">
+      <h2>Since rev 3 <span style="font-size:12px;color:var(--muted);font-family:var(--mono);font-weight:400;letter-spacing:.06em;margin-left:8px;">12 days · 2026-06-08 → 2026-06-20</span></h2>
+      <p class="lede">The admin half of the pilot scope shipped in three phases over four days. The customer-facing Order Pad has not started. Deployment cutover from Render to a self-hosted VPS is the new top-of-stack gate.</p>
+
+      <ul class="timeline">
+        <li><span class="status-cell"><span class="glyph done">●</span><span class="label">Shipped</span></span><span class="desc"><strong>Phase A</strong> — unified <code>/admin</code> overview hub + sidebar consolidation <em>(PR #169)</em></span></li>
+        <li><span class="status-cell"><span class="glyph done">●</span><span class="label">Shipped</span></span><span class="desc"><strong>Phase B</strong> — per-product UOM management + on-demand resync <em>(PR #172)</em></span></li>
+        <li><span class="status-cell"><span class="glyph done">●</span><span class="label">Shipped</span></span><span class="desc"><strong>Phase C</strong> — UOM-centric bulk assignment with price-strategy chooser <em>(PR #171)</em></span></li>
+        <li><span class="status-cell"><span class="glyph done">●</span><span class="label">Shipped</span></span><span class="desc">Drop-Solidus refactor — slim in-repo <code>Spree::*</code> models become load-bearing <em>(pre-rev 3, now confirmed stable)</em></span></li>
+        <li><span class="status-cell"><span class="glyph done">●</span><span class="label">Shipped</span></span><span class="desc">Storefront polish window: Devise throttling, <code>:lockable</code>, CSP nonce fix, /admin auth gated on <code>User#admin?</code>, 20+ micro polish fixes</span></li>
+        <li><span class="status-cell"><span class="glyph pending">◐</span><span class="label">Pending</span></span><span class="desc"><strong>Order Pad</strong> — customer-facing <code>/o/{token}</code> UI, the customer-side test of the whole wedge</span></li>
+        <li><span class="status-cell"><span class="glyph pending">◐</span><span class="label">Pending</span></span><span class="desc">Customer + token entities, <code>/admin/customers</code>, <code>/admin/customer_tokens</code>, <code>/admin/pilot_orders</code> queue</span></li>
+        <li><span class="status-cell"><span class="glyph pending">◐</span><span class="label">Pending</span></span><span class="desc"><code>OdooUomMapping</code> admin UI for the Odoo-string → canonical name mapping (separate from the shipped UOM variant management)</span></li>
+        <li><span class="status-cell"><span class="glyph done">●</span><span class="label">Closed</span></span><span class="desc">Pilot customers — 1–2 identified and committed</span></li>
+        <li><span class="status-cell"><span class="glyph blocked">●</span><span class="label">Blocking</span></span><span class="desc"><strong>Deployment cutover</strong> — Render.com → self-hosted GitLab + dedicated VPS (2 vCPU, 4GB RAM). Decided, not yet provisioned. This is the gate before any pilot go-live.</span></li>
+        <li><span class="status-cell"><span class="glyph blocked">●</span><span class="label">Blocking</span></span><span class="desc"><strong>Phase 0 Gate</strong> — sponsor + 90-day customer commitment. Red — pending VPS deployment.</span></li>
+      </ul>
+    </section>
 
     <!-- ========== PROBLEM STATEMENT ========== -->
     <section class="section" id="problem-statement">
@@ -769,16 +879,16 @@
 
       <dl class="defs">
         <div>
-          <dt>Canonical UOM<span class="qual">normalized identifier</span></dt>
-          <dd>A normalized UOM identifier owned by the catalogue sync DB, distinct from whatever Odoo returns. Stored as <code>{name: String, base_unit: Symbol, conversion_factor: Decimal}</code>. Example: <code>{name: "CTN 24", base_unit: :piece, conversion_factor: 24}</code> means one carton equals 24 pieces. The set of canonical UOMs per product lives in <code>ProductCanonical.uom_options</code> (JSONB array).</dd>
+          <dt>UOM variant<span class="qual">as-built · since rev 4</span></dt>
+          <dd>A <code>Spree::Variant</code> tied to a UOM <code>Spree::OptionValue</code> (CTN 12 / CTN 24 / BOX 6 / etc.) plus a per-variant <code>uom_label</code> string for display (e.g. <em>"CTN 6 × 10 × 50g"</em>). The set of UOMs a product is sold in <em>is</em> its set of variants — there is no separate <code>ProductCanonical</code> row. Admins curate this set via the per-product UOM panel at <code>/admin/odoo/mappings/products/:id</code> (Phase B) and the UOM-centric bulk assignment at <code>/admin/odoo/mappings/uoms/:id</code> (Phase C). Sync no longer proposes UOMs; humans add them, sync handles prices and inventory.</dd>
         </div>
         <div>
-          <dt>Base unit<span class="qual">per-product, never global</span></dt>
-          <dd>The smallest UOM Day Food sells a given product in (pieces for most FMCG, kilograms or liters for bulk). Stored on each canonical UOM entry. Conversion factors are always relative to the base unit <em>per product</em>, not per category, not global.</dd>
+          <dt>Canonical UOM <span class="pill pill-superseded">superseded</span><span class="qual">rev 3 concept</span></dt>
+          <dd>Originally a normalized UOM identifier stored on a separate <code>ProductCanonical.uom_options</code> JSONB array. Replaced by the <strong>UOM variant</strong> model above. The conversion-factor + base-unit framing remains correct in spirit (conversion is per-product, not global) but is now carried on the variant itself + sync-time logic rather than a dedicated table.</dd>
         </div>
         <div>
-          <dt>Ghost variant<span class="qual">legacy data target</span></dt>
-          <dd>A <code>Spree::Variant</code> row created by the existing <code>UomSync</code> from a single historical <code>sale.order.line</code> (the <code>MIN_ORDER_COUNT = 1</code> filter in <code>lib/odoo/sync/uom_sync.rb:20</code>) where that line was a transcription error, not a real UOM. Ghost variants persist in production today and are the cleanup target of this build's migration. Under the new design, <code>UomSync</code> no longer creates variants directly, so the term applies only to legacy data.</dd>
+          <dt>Ghost variant<span class="qual">legacy data, handled per-product</span></dt>
+          <dd>A <code>Spree::Variant</code> row created by the historical <code>UomSync</code> from a single <code>sale.order.line</code> that was a transcription error rather than a real UOM. Now handled per-product through Phase B's soft-delete UI (uses <code>Discard::Model</code>) — the destructive-migration plan from rev 3 was dropped. Admins delete ghost variants one-product-at-a-time as they audit.</dd>
         </div>
         <div>
           <dt>Sync-created variant<span class="qual">SKU prefix gated</span></dt>
@@ -786,11 +896,11 @@
         </div>
         <div>
           <dt>Manual variant<span class="qual">sync never overwrites</span></dt>
-          <dd>Any <code>Spree::Variant</code> whose SKU does not match the sync prefixes. Sync never overwrites these (history doc Section 8).</dd>
+          <dd>Any <code>Spree::Variant</code> whose SKU does not match the sync prefixes. Sync never overwrites these (history doc §8). UOM variants added through Phase B are manual variants.</dd>
         </div>
         <div>
-          <dt>Tokenized URL<span class="qual">bearer credential</span></dt>
-          <dd>A long-lived bearer credential embedded in a URL path (<code>/o/{token}</code> as a route path segment, not a query parameter). Token is 32+ characters of cryptographic randomness.</dd>
+          <dt>Tokenized URL<span class="qual">bearer credential · pending</span></dt>
+          <dd>A long-lived bearer credential embedded in a URL path (<code>/o/{token}</code> as a route path segment, not a query parameter). Token is 32+ characters of cryptographic randomness. <em>Still pending — the auth flow design is unchanged from rev 3 but the route and controller haven't shipped.</em></dd>
         </div>
       </dl>
     </section>
@@ -860,14 +970,16 @@
         <div class="col in-col">
           <div class="head"><span class="pill pill-in">In scope</span><h3>For pilot</h3></div>
           <ul>
-            <li>Tokenized auth path (issuance, validation, revocation)</li>
-            <li>The Order Pad UI</li>
-            <li><code>ProductCanonical</code> schema and admin UI &nbsp;<span class="pill pill-mvp">MVP-must</span></li>
-            <li><code>OdooUomMapping</code> schema and admin UI (replaces <code>OdooUomMapper::MAPPING</code> constant for the one callsite <code>UomSync</code> reads from) &nbsp;<span class="pill pill-mvp">MVP-must</span></li>
-            <li><code>/admin/pilot_orders</code> queue &nbsp;<span class="pill pill-mvp">MVP-must</span></li>
-            <li><code>/admin/customers</code> + <code>/admin/customer_tokens</code> &nbsp;<span class="pill pill-mvp">MVP-must</span></li>
-            <li>Variant audit + proposal queue (time-boxed)</li>
-            <li><code>UomSync</code> behavioral change to propose-not-create (dual-write cutover)</li>
+            <li>Tokenized auth path (issuance, validation, revocation) &nbsp;<span class="pill pill-pending">pending</span></li>
+            <li>The Order Pad UI &nbsp;<span class="pill pill-pending">pending</span></li>
+            <li>UOM variant management (per-product) &nbsp;<span class="pill pill-shipped">shipped</span> &nbsp;<span style="font-size:12px;color:var(--muted);">replaces <code>ProductCanonical</code> · Phase B / PR #172</span></li>
+            <li>UOM-centric bulk assignment &nbsp;<span class="pill pill-shipped">shipped</span> &nbsp;<span style="font-size:12px;color:var(--muted);">Phase C / PR #171</span></li>
+            <li>Unified <code>/admin</code> overview hub &nbsp;<span class="pill pill-shipped">shipped</span> &nbsp;<span style="font-size:12px;color:var(--muted);">Phase A / PR #169</span></li>
+            <li><code>OdooUomMapping</code> schema and admin UI (Odoo-string → canonical name) &nbsp;<span class="pill pill-pending">pending</span></li>
+            <li><code>/admin/pilot_orders</code> queue &nbsp;<span class="pill pill-pending">pending</span></li>
+            <li><code>/admin/customers</code> + <code>/admin/customer_tokens</code> &nbsp;<span class="pill pill-pending">pending</span></li>
+            <li>Variant audit + proposal queue &nbsp;<span class="pill pill-superseded">superseded</span> &nbsp;<span style="font-size:12px;color:var(--muted);">handled per-product via Phase B soft-delete UI</span></li>
+            <li><code>UomSync</code> propose-not-create dual-write cutover &nbsp;<span class="pill pill-superseded">superseded</span> &nbsp;<span style="font-size:12px;color:var(--muted);">admin-curated UOMs; sync handles prices/inventory only</span></li>
           </ul>
         </div>
       </div>
@@ -878,13 +990,13 @@
       <h2>Constraints</h2>
 
       <ul>
-        <li><strong>2GB memory budget on Render.com.</strong> Single Puma worker, max 3 threads, database-backed Solid Cache, DB pool of 3, GC tuning per history Section 2.3. Per-request audit log is deferred precisely because it would not generalize past pilot scale on this budget.</li>
-        <li><strong>Odoo API rate limits and locked-down tiers.</strong> Rules out real-time sync. Sync stays scheduled. Quotations push through the existing <code>QuotationOrderService</code> (history Section 4).</li>
-        <li><strong>Custom UOM structure inside Odoo.</strong> Cleanup at source is multi-quarter, no organizational appetite right now. All canonicalization happens at the sync boundary.</li>
+        <li><strong>4 GB RAM / 2 vCPU on a self-hosted VPS, with self-hosted GitLab for source &amp; CI.</strong> <span class="pill pill-revised">Revised in rev 4</span> &nbsp;<span class="pill pill-pending">cutover pending</span> &nbsp;Replaces the rev 3 "2GB Render.com" constraint. Cutover from Render to the VPS is decided but not yet provisioned. Memory budget doubles; the single-Puma-worker / 3-thread / DB-pool-of-3 / DB-backed Solid Cache / aggressive-GC plumbing inherited from the Render era stays — not because the budget forces it, but because it's the shape that's already known to behave well. Per-request audit log was deferred under the 2GB ceiling and stays deferred under 4GB so the rev 3 trade-off doesn't quietly reverse without scrutiny.</li>
+        <li><strong>Odoo API rate limits and locked-down tiers.</strong> Rules out real-time sync. Sync stays scheduled. Quotations push through the existing <code>QuotationOrderService</code> (history §4).</li>
+        <li><strong>Custom UOM structure inside Odoo.</strong> Cleanup at source is multi-quarter, no organizational appetite right now. <span class="pill pill-revised">Revised in rev 4</span> &nbsp;Canonicalization happens through admin curation in Phase B/C, not through a sync-time proposal layer.</li>
         <li><strong>Login friction is a customer-facing blocker.</strong> Verified by founder. Pilot auth has to be zero-friction or the pilot cannot test any other hypothesis.</li>
-        <li><strong>Business logic in code with no external docs.</strong> Pilot ships a contained dent (externalized UOM mapper for one callsite, per-product canonical UOM data, design doc + history doc as the documentation layer).</li>
-        <li><strong>Handover-pattern team risk.</strong> Multiple "handover note" commits suggest context loss between sessions. The design doc itself mitigates this.</li>
-        <li><strong>Existing scars to respect</strong> (history doc Section 8): "No Show" tag filter is hardcoded in 4 places; SKU update guards protect manual variants; <code>OdooMapping</code> is the only join (no UUID federation); <code>Spree::Image</code> vs <code>Spree::Asset</code> polymorphic naming is load-bearing; 3-layer image URL error handling. Do not simplify any of these in pilot.</li>
+        <li><strong>Business logic in code with no external docs.</strong> Pilot ships a contained dent (admin-curated UOM data with audit trail via PR threads, this design doc + history doc as the documentation layer). The "externalized mapper at one callsite" intention from rev 3 was not pursued — the Phase B/C UI made the question less urgent.</li>
+        <li><strong>Handover-pattern team risk.</strong> Multiple "handover note" commits still suggest context loss between sessions. The design doc itself (and now this rev 4 update) mitigates this.</li>
+        <li><strong>Existing scars to respect</strong> (history doc §8): "No Show" tag filter is hardcoded in 4 places; SKU update guards protect manual variants; <code>OdooMapping</code> is the only join (no UUID federation); <code>Spree::Image</code> vs <code>Spree::Asset</code> polymorphic naming is load-bearing; 3-layer image URL error handling. Do not simplify any of these in pilot.</li>
       </ul>
     </section>
 
@@ -913,8 +1025,8 @@
       </div>
 
       <div class="premise revised">
-        <div class="tag">P5<span class="rev">Revised</span></div>
-        <div class="text">UOM blockers in pilot scope: ghost variants (audit + canonicalize or delete via proposal queue, destructive cleanup feature-flagged); conversion factors (stored on <code>ProductCanonical.uom_options</code>); hardcoded mapping table (DB-backed <code>OdooUomMapping</code> at one callsite for pilot, broader callsite rollout post-pilot); per-UOM pricing (single-variant pointer per canonical UOM, no mismatch UI in pilot); per-product canonical-data admin UI. Variant source reconciliation (#3) is split: audit + proposal queue in pilot, destructive migration feature-flagged.</div>
+        <div class="tag">P5<span class="rev">Revised in rev 4</span></div>
+        <div class="text">UOM blockers handled by Phase B/C as-built: ghost variants get per-product soft-delete in the Phase B UI (no destructive migration, no feature flag); UOMs live as <code>Spree::Variant</code> rows with a per-variant <code>uom_label</code> (no separate <code>ProductCanonical</code>); per-UOM pricing reads each variant's own <code>Spree::Price</code> with admin choice of inherit-from-master / fixed / markup at bulk-assignment time. The <code>OdooUomMapping</code> string-to-canonical mapping is still pending. The proposal queue and dual-write cutover from rev 3 were dropped in favour of admin curation.</div>
       </div>
 
       <div class="premise">
@@ -927,9 +1039,9 @@
         <div class="text">The broader "business logic in code with no external docs" problem is real, structural, and scoped OUT of the pilot. The externalized mapper (at one callsite for pilot), per-product canonical UOM data, design doc, and history doc are contained starts. Each new business-rule encoding decision produces a <code>docs/</code> markdown entry in the style of <code>docs/ODOO_INTEGRATION_HISTORY.md</code>.</div>
       </div>
 
-      <div class="premise">
-        <div class="tag">P8</div>
-        <div class="text">Hard constraints stay in force: 2GB memory budget, Odoo API rate limits and locked-down tiers.</div>
+      <div class="premise revised">
+        <div class="tag">P8<span class="rev">Revised in rev 4</span></div>
+        <div class="text">Hard constraints: <strong>4 GB RAM / 2 vCPU on self-hosted VPS</strong> (doubled from rev 3's 2GB Render budget, cutover pending), Odoo API rate limits and locked-down tiers, self-hosted GitLab for source &amp; CI.</div>
       </div>
     </section>
 
@@ -978,9 +1090,10 @@
         </div>
 
         <div class="approach selected">
-          <div class="label">Approach B<span class="selected-tag">★ Selected by founder, pending Phase 0 Gate</span></div>
+          <div class="label">Approach B<span class="selected-tag">★ Selected · built as B-spirit hybrid</span></div>
           <h3>Ideal Architecture — Production-Grade Foundation</h3>
-          <p><strong>Summary.</strong> Everything in A, plus: per-product <code>ProductCanonical</code>, externalized <code>OdooUomMapper</code> at one callsite (broader rollout post-pilot), bearer-token auth with revocation (rotation manual, full audit log deferred), multi-customer support designed in, variant source audit + proposal queue (destructive cleanup feature-flagged), <code>UomSync</code> behavioral change with dual-write cutover.</p>
+          <p style="font-style:italic;color:var(--body-2);font-size:14px;margin-top:6px;">As-built note (rev 4): the admin half shipped as Phase A/B/C with two intentional deviations — UOMs live on <code>Spree::Variant + uom_label</code> instead of a separate <code>ProductCanonical</code> row, and there is no <code>uom_proposals</code> table (admins curate UOMs directly via the Phase B/C UI). The customer-facing Order Pad + tokenized auth + <code>OdooUomMapping</code> admin remain pending. See <a href="#recommended">Recommended Approach</a> for the as-built schema.</p>
+          <p><strong>Summary (rev 3, preserved).</strong> Everything in A, plus: per-product <code>ProductCanonical</code>, externalized <code>OdooUomMapper</code> at one callsite (broader rollout post-pilot), bearer-token auth with revocation (rotation manual, full audit log deferred), multi-customer support designed in, variant source audit + proposal queue (destructive cleanup feature-flagged), <code>UomSync</code> behavioral change with dual-write cutover.</p>
           <div class="row">
             <div class="item"><span class="k">Effort</span><span class="v">L (~6–10 weeks honest range)</span></div>
             <div class="item"><span class="k">Risk (ship)</span><span class="v">Medium</span></div>
@@ -1010,9 +1123,17 @@
 
     <!-- ========== PHASE 0 GATE ========== -->
     <section class="section" id="phase-0-gate">
-      <h2>Phase 0 Gate <span style="font-size:13px;color:var(--muted);font-family:var(--mono);font-weight:400;letter-spacing:.05em;margin-left:10px;">must clear before any code</span></h2>
+      <h2>Phase 0 Gate <span style="font-size:13px;color:var(--muted);font-family:var(--mono);font-weight:400;letter-spacing:.05em;margin-left:10px;">must clear before pilot go-live</span></h2>
 
-      <p>Approach B's economic justification rests on committed post-pilot expansion. Before any code, verify:</p>
+      <div class="status-banner banner-red">
+        <span class="icon"></span>
+        <div class="body">
+          <div class="title">Status as of 2026-06-20 · Red — not cleared</div>
+          The gate has not formally run; the sponsor + 90-day customer commitment isn't yet on paper. The team is shipping the admin half (Phases A/B/C) regardless because that work is reusable across pilot scope and broader rollout. The gate is now sequenced behind the VPS cutover — the formal expansion conversation happens once the app is hosted somewhere Day Food owns end-to-end, not on a third-party PaaS.
+        </div>
+      </div>
+
+      <p>Approach B's economic justification rests on committed post-pilot expansion. Before pilot go-live, verify:</p>
 
       <ol class="steps">
         <li><strong>Named sponsor.</strong> A specific named person at Day Food who owns the post-pilot expansion budget and timeline. <em>Not "leadership." A name.</em></li>
@@ -1053,61 +1174,64 @@
         <li><strong>Three-tier SKU mapping</strong> (history §4.4): variant ID → OdooMapping → SKU → product template default variant.</li>
         <li><strong><code>OdooSyncLog</code></strong> integration on every sync (history §7), including <code>discard_on</code> for exhausted retries.</li>
         <li><strong><code>MemoryMonitor</code> guards</strong> on batch operations (history §2.5).</li>
-        <li><strong>Sync-vs-manual variant guards</strong> (history §8): existing <code>ODV-</code> / <code>ODP-</code> / <code>PROD-</code> prefix rules in <code>variant_adapter.rb:109</code> and <code>product_adapter.rb:154</code>. After this build, sync-created variants are only created when an admin promotes a <code>ProductCanonical.uom_options</code> entry (see UomSync Cutover).</li>
+        <li><strong>Sync-vs-manual variant guards</strong> (history §8): existing <code>ODV-</code> / <code>ODP-</code> / <code>PROD-</code> prefix rules in <code>variant_adapter.rb:109</code> and <code>product_adapter.rb:154</code>. As-built (rev 4): UOM variants added through the Phase B UI are manual variants by definition (admin-supplied SKU), so the existing guards already protect them. Sync continues to overwrite only its own prefixed variants.</li>
       </ul>
 
-      <h3>New schema</h3>
+      <h3>Schema — as-built &amp; pending</h3>
+      <h4 style="margin-top:18px;">As-built (shipped Phase B/C)</h4>
       <ul>
-        <li><strong><code>product_canonicals</code></strong> (<code>belongs_to :product</code>): JSONB <code>uom_options</code> (array of <code>{name, base_unit, conversion_factor, price_variant_id}</code>), JSONB <code>eligibility</code> (defaults to <code>{}</code> meaning "allow all"; no editing UI in pilot), timestamps + <code>updated_by</code> (Spree::AdminUser FK). One row per product that appears on Order Pad. <strong>Rule:</strong> the Order Pad only renders products with a <code>ProductCanonical</code> row. Products without one are invisible to the customer, regardless of legacy variants.</li>
-        <li><strong><code>odoo_uom_mappings</code></strong> (replaces <code>OdooUomMapper::MAPPING</code> at the <code>UomSync</code> callsite only for pilot): <code>odoo_string</code> (citext, unique), <code>canonical_name</code> (string), <code>notes</code> (text), <code>created_by</code> / <code>updated_by</code> (Spree::AdminUser FKs), timestamps. Case-insensitive lookup. Fallback: existing in-code regex parser in <code>OdooUomMapper.map</code> (the <code>MAPPING</code> constant stays in code as last-resort fallback during pilot; full removal post-pilot when all callsites migrated).</li>
-        <li><strong><code>uom_proposals</code></strong> (the proposal queue, replacing the unspecified "unreviewed_uom_proposals" from rev 2): <code>product_id</code> FK, <code>odoo_uom_id</code>, <code>proposed_canonical_name</code> (after running through <code>OdooUomMapper.map</code>), <code>historical_order_count</code>, <code>last_seen_at</code>, <code>state</code> (enum: pending/promoted/rejected), <code>reviewer_id</code> (Spree::AdminUser FK, nullable until reviewed), <code>reviewer_notes</code>. <code>UomSync</code> writes proposals to this table instead of creating variants directly. Admin promotes a proposal to <code>ProductCanonical.uom_options</code> or rejects it.</li>
-        <li><strong><code>customer_tokens</code></strong> (<code>belongs_to :customer</code>): <code>token</code> (32+ char, indexed unique), <code>revoked_at</code> (nullable), <code>last_used_at</code> (nullable, throttled — see auth flow), <code>notes</code>, <code>created_at</code>. Token rotation is manual (admin revokes + creates new). Per-request audit log is deferred to post-pilot.</li>
-        <li><strong><code>customers</code></strong> (the customer entity): <code>name</code>, <code>viber_handle</code> (sales contact handle), <code>odoo_partner_id</code> (Odoo FK via <code>OdooMapping</code>), <code>email</code> (nullable, used only for synthetic Spree::User; no transactional mail sent in pilot), <code>notes</code>, timestamps.</li>
+        <li><strong><code>Spree::Variant</code> + <code>uom_label</code></strong> <span class="pill pill-shipped">shipped</span> &nbsp;Per-product UOMs live as <code>Spree::Variant</code> rows with the existing UOM <code>Spree::OptionValue</code> association plus a new <code>uom_label</code> column for human-readable display (e.g. <em>"CTN 6 × 10 × 50g"</em>). Each variant carries its own SKU, price (via <code>Spree::Price</code>), and on-hand stock (via <code>Spree::StockItem</code>). Soft-delete via <code>Discard::Model</code>. The set of UOMs a product is sold in is just the set of its non-master, non-discarded variants. <strong>No <code>ProductCanonical</code> row exists or is needed.</strong></li>
+        <li><strong>Existing <code>Spree::OptionType</code> "UOM" + 13 seeded <code>Spree::OptionValue</code> records</strong> <span class="pill pill-shipped">shipped</span> &nbsp;UNIT, CTN 12 / 24 / 48, BOX 6 / 12 / 24, PACK 6 / 12, KG, LTR, GAL, PCS. Admins pick from this set when adding a UOM to a product. Custom display strings are carried by <code>uom_label</code> per-variant, not by minting new option values.</li>
+      </ul>
+      <h4 style="margin-top:24px;">Superseded (rev 3 design, not built)</h4>
+      <ul>
+        <li><strong><code>product_canonicals</code></strong> <span class="pill pill-superseded">superseded</span> &nbsp;JSONB <code>uom_options</code> table. Replaced by the Variant + <code>uom_label</code> shape above. The eligibility-rules JSONB column idea is dropped entirely; if/when eligibility lands it will go on <code>Customer</code> or a join table, not on the UOM layer.</li>
+        <li><strong><code>uom_proposals</code></strong> <span class="pill pill-superseded">superseded</span> &nbsp;Proposal queue + dual-write cutover. Dropped in favour of admin curation through Phase B/C. <code>UomSync</code> no longer proposes UOM variants; humans add them, then sync handles prices and inventory.</li>
+      </ul>
+      <h4 style="margin-top:24px;">Still pending (planned, not shipped)</h4>
+      <ul>
+        <li><strong><code>odoo_uom_mappings</code></strong> <span class="pill pill-pending">pending</span> &nbsp;<code>odoo_string</code> (citext, unique), <code>canonical_name</code> (string), <code>notes</code>, <code>created_by</code> / <code>updated_by</code> (FK), timestamps. This is the Odoo-string → canonical-name mapping table, which is separate from UOM variant management. Useful for sync resilience when Odoo introduces new UOM strings; not yet a felt need now that admins curate directly.</li>
+        <li><strong><code>customer_tokens</code></strong> <span class="pill pill-pending">pending</span> &nbsp;<code>belongs_to :customer</code>, <code>token</code> (32+ char, indexed unique), <code>revoked_at</code>, <code>last_used_at</code> (throttled), <code>notes</code>, <code>created_at</code>. Token rotation manual (admin revokes + creates new). Per-request audit log deferred.</li>
+        <li><strong><code>customers</code></strong> <span class="pill pill-pending">pending</span> &nbsp;<code>name</code>, <code>viber_handle</code>, <code>odoo_partner_id</code> (via <code>OdooMapping</code>), <code>email</code> (nullable, used only for the synthetic <code>User</code>; no transactional mail), <code>notes</code>, timestamps.</li>
       </ul>
 
-      <h3>Customer entity and synthetic <code>Spree::User</code></h3>
-      <p>The pilot Customer is a wholesale account, not a person. <code>Spree::User</code> continues to exist because Solidus's order pipeline (orders, addresses, completion emails) is built on it. To avoid forking Solidus:</p>
+      <h3>Customer entity and synthetic <code>User</code> <span class="pill pill-revised">Revised in rev 4</span></h3>
+      <p>The pilot Customer is still a wholesale account, not a person. The Solidus dependency that motivated rev 3's careful framing is gone (drop-solidus shipped pre-rev 3) — the slim in-repo <code>Spree::*</code> models now own this. <code>User</code> still exists because the order pipeline (orders, addresses, future emails) is built on it. Synthetic <code>User</code> mechanics stay the same:</p>
       <ul>
-        <li>Each <code>Customer</code> row creates a corresponding synthetic <code>Spree::User</code> on first pilot-order submission.</li>
-        <li>Synthetic user fields: <code>email = "pilot-customer-{customer_id}@dayfoodinvestments.internal"</code> (non-routable internal domain), <code>password = SecureRandom.hex(32)</code> (never used, customer never logs in), <code>pilot_synthetic: true</code> (new boolean column on <code>spree_users</code>).</li>
+        <li>Each <code>Customer</code> row creates a corresponding synthetic <code>User</code> on first pilot-order submission.</li>
+        <li>Synthetic user fields: <code>email = "pilot-customer-{customer_id}@dayfoodinvestments.internal"</code> (non-routable internal domain), <code>password = SecureRandom.hex(32)</code> (never used, customer never logs in), <code>pilot_synthetic: true</code> (new boolean column on <code>users</code>).</li>
         <li><strong>Transactional mail is disabled for synthetic users.</strong> A before_action / observer guard in the mailer base class skips any email send when <code>user.pilot_synthetic == true</code>. Sales handles all customer communication via Viber regardless.</li>
-        <li>Admin views that list <code>Spree::User</code> rows filter out <code>pilot_synthetic: true</code> by default (one-line scope addition).</li>
-        <li>Solidus surfaces touching <code>Spree::User</code> that are <em>not</em> covered above (address book, payment methods, future Solidus version upgrades) will surface as edge cases during build. Added to Reviewer Concerns.</li>
+        <li>Admin views that list <code>User</code> rows filter out <code>pilot_synthetic: true</code> by default (one-line scope addition).</li>
+        <li>Since drop-solidus happened, the upstream-Solidus edge cases from rev 3 (address book pollution, payment methods, future Solidus version upgrades) no longer apply. The slim in-repo models are simpler and we control them.</li>
       </ul>
 
-      <h3>Canonical UOM data layer + UomSync cutover</h3>
-      <p><strong>Cutover plan</strong> (replaces the rev-2 "no longer creates variants directly" phrasing):</p>
-      <ol class="steps">
-        <li><strong>Week 1–2:</strong> <code>UomSync</code> writes to BOTH the existing <code>Spree::Variant</code> path AND the new <code>uom_proposals</code> table. Storefront continues to read from <code>Spree::Variant</code> (legacy path). Admin starts reviewing proposals and promoting them to <code>ProductCanonical</code>.</li>
-        <li><strong>Week 3–4:</strong> Order Pad reads exclusively from <code>ProductCanonical</code>. Storefront (the legacy public catalogue, still un-launched) continues to read from <code>Spree::Variant</code>. Both data paths coexist.</li>
-        <li><strong>Week 5+:</strong> Once all pilot-product <code>ProductCanonical</code> rows exist (Day 1 risk test plus migration backfill), <code>UomSync</code> stops writing to <code>Spree::Variant</code> for those products. Legacy ghost-variant cleanup runs behind a feature flag <code>DESTRUCTIVE_GHOST_VARIANT_CLEANUP=1</code> after pilot week 4 confirms no regressions in audit data.</li>
-        <li><strong>Post-pilot:</strong> <code>MAPPING</code> constant removed, additional <code>OdooUomMapper</code> callsites migrated to DB.</li>
-      </ol>
-      <p>The <code>MIN_ORDER_COUNT = 1</code> filter in <code>uom_sync.rb:20</code> continues to gate proposal generation. It is <strong>not</strong> ground truth, just a candidate pool for human review.</p>
-
-      <h3>Per-UOM pricing</h3>
-      <p><code>ProductCanonical.uom_options[].price_variant_id</code> points at ONE <code>Spree::Variant</code> whose <code>Spree::Price</code> is the canonical price for that UOM. The Order Pad reads this variant's price directly. There is no mismatch detection UI in pilot. If <code>Spree::Price</code> for the referenced variant changes via existing <code>PricesSync</code>, the Order Pad reflects the change on next page load.</p>
-
-      <h3>Externalized UOM mapper (pilot scope: one callsite)</h3>
-      <p><code>OdooUomMapper.map</code> reads from <code>OdooUomMapping</code> table first (case-insensitive). Falls back to the existing in-code regex patterns and <code>MAPPING</code> constant. <strong>In pilot, only <code>UomSync</code> reads via the DB-backed path</strong> (so adding a new pattern requires no deploy for proposal generation). Other callsites (<code>product_transformer.rb</code>, etc.) continue using the constant. Full migration of every callsite + test backfill is post-pilot scope, with an explicit code-audit task to enumerate them.</p>
-
-      <h3>Variant source reconciliation (#3), split scope</h3>
+      <h3>UOM data layer — as-built <span class="pill pill-revised">Revised in rev 4</span></h3>
+      <p>The dual-write cutover from rev 3 was abandoned. As-built shape:</p>
       <ul>
-        <li><strong>In-pilot</strong> <span class="pill pill-in">in scope</span> <em>(time-boxed to 2 weeks)</em>: The audit + proposal queue (<code>uom_proposals</code> table) and the dual-write cutover plan above. This covers the <em>new behavior</em> (sync proposes, admin canonicalizes) without touching existing variant rows.</li>
-        <li><strong>In-pilot, feature-flagged</strong> <span class="pill pill-risk">flagged off</span>: Destructive cleanup of legacy ghost variants. Migration script runs on staging-DB dry-run first (saved output committed as <code>docs/migrations/2026-XX-ghost-variant-cleanup-dryrun.md</code>). Production execution gated by <code>DESTRUCTIVE_GHOST_VARIANT_CLEANUP=1</code> env var, with kill-switch (set to 0 to halt mid-run). Only flipped to 1 after week 4 audit confirms no regressions.</li>
-        <li><strong>Post-pilot</strong> <span class="pill pill-out">out of scope</span>: Full historical reconciliation including manual variant migration where conventions changed over time.</li>
+        <li><strong>UOMs are admin-curated, not sync-proposed.</strong> Hathim opens a product, picks from the 13 seeded UOM <code>Spree::OptionValue</code> records, supplies SKU / <code>uom_label</code> / price, and saves. The set of UOMs for a product is what the admin has added — no proposal queue, no promote/reject lifecycle.</li>
+        <li><strong>Bulk assignment</strong> covers the "this UOM applies to many products" case via the Phase C UI at <code>/admin/odoo/mappings/uoms/:id</code>. Price strategy picker: inherit-from-master / fixed-amount / markup-over-master. Synchronous in-request for ≤200 products, background <code>Odoo::UomBulkAssignJob</code> for &gt;200.</li>
+        <li><strong>On-demand sync</strong> button next to the UOM panel enqueues <code>Odoo::UomSyncJob</code> with the product's <code>odoo_id</code> — pulls latest prices and inventory for that product's variants. The legacy scheduled syncs still run on the 10pm / 8am cadence.</li>
+        <li><strong>Ghost variants</strong> are handled inline via Phase B soft-delete (<code>Discard::Model</code>). Refuses if <code>is_master == true</code>. No destructive migration, no feature flag.</li>
+        <li><strong><code>UomSync</code> behaviour change</strong> from rev 3 ("propose-not-create") did not happen. Sync continues to behave as it did pre-Phase-B for non-UOM concerns (prices, inventory, images). Where it used to also create UOM variants from sale-order-line history, that path is being deprecated as admins backfill products manually through Phase B.</li>
       </ul>
-      <p><strong>Time-box:</strong> The audit + proposal queue + dual-write cutover (the in-pilot pieces) must complete within 2 weeks of work. If they consume more than 2 weeks (actual work, not calendar), the build downgrades to Approach A and the rest of #3 moves to a separate post-pilot sprint.</p>
 
-      <h3>Admin UI surface</h3>
+      <h3>Per-UOM pricing <span class="pill pill-revised">Revised in rev 4</span></h3>
+      <p>Each <code>Spree::Variant</code> carries its own <code>Spree::Price</code>. The Order Pad will read the variant's own price directly when it ships — there's no pointer indirection (rev 3's <code>price_variant_id</code> shape is gone). Bulk assignment lets the admin choose how each new variant's price is set: <strong>inherit-from-master</strong> (copy master's price), <strong>fixed amount</strong> (typed value applied to all), or <strong>markup over master</strong> (<code>master.amount × (1 + value/100)</code>). If existing <code>PricesSync</code> updates a variant's <code>Spree::Price</code> later, the Order Pad reflects it on next page load.</p>
+
+      <h3>Externalized UOM mapper <span class="pill pill-superseded">superseded</span></h3>
+      <p>The rev 3 plan to externalize <code>OdooUomMapper::MAPPING</code> to an <code>OdooUomMapping</code> DB table at the <code>UomSync</code> callsite did not ship. The Phase B/C UI made the question less urgent — Hathim adds UOMs to products directly, so the "no deploy needed to surface a new pattern" pressure dropped away. The DB table is still planned (see "Still pending" above) for sync resilience but it's no longer load-bearing for pilot readiness.</p>
+
+      <h3>Admin UI surface <span class="pill pill-revised">Revised in rev 4</span></h3>
       <ul class="scope-list">
-        <li><span class="label"><span class="pill pill-mvp">MVP-must</span></span><span><code>/admin/canonical_products</code> — Turbo Frame index of <code>ProductCanonical</code> rows; inline edit <code>uom_options</code> array, conversion factors, base unit, <code>price_variant_id</code> pointer.</span></li>
-        <li><span class="label"><span class="pill pill-mvp">MVP-must</span></span><span><code>/admin/uom_proposals</code> — Turbo Frame index of <code>uom_proposals</code> rows; pending proposals get promote/reject actions.</span></li>
-        <li><span class="label"><span class="pill pill-mvp">MVP-must</span></span><span><code>/admin/odoo_uom_mappings</code> — Turbo Frame index of <code>OdooUomMapping</code> rows; inline create/edit.</span></li>
-        <li><span class="label"><span class="pill pill-mvp">MVP-must</span></span><span><code>/admin/pilot_orders</code> — queue of submitted pilot orders with sales-confirm action.</span></li>
-        <li><span class="label"><span class="pill pill-mvp">MVP-must</span></span><span><code>/admin/customers</code> + <code>/admin/customer_tokens</code> — Customer index, token issue/revoke. <em>(sales needs token tooling day one).</em></span></li>
+        <li><span class="label"><span class="pill pill-shipped">shipped</span></span><span><code>/admin</code> — Overview hub (cards: products synced, multi-UOM products, banners, recent sync activity, system health). Replaces the rev 3 <code>/admin/canonical_products</code> conception of a "landing." <em>Phase A · PR #169.</em></span></li>
+        <li><span class="label"><span class="pill pill-shipped">shipped</span></span><span><code>/admin/odoo/mappings/products/:id</code> — Per-product UOM panel: list / add / inline-edit / soft-delete UOM variants; on-demand "Resync from Odoo sales" button. Replaces the rev 3 <code>/admin/canonical_products</code> show-page. <em>Phase B · PR #172.</em></span></li>
+        <li><span class="label"><span class="pill pill-shipped">shipped</span></span><span><code>/admin/odoo/mappings/uoms/:id</code> — UOM-centric bulk assignment: pick a UOM, filter products, select N, choose price strategy, apply. Sync vs background based on N≤200 / N&gt;200. Was not in rev 3 scope. <em>Phase C · PR #171.</em></span></li>
+        <li><span class="label"><span class="pill pill-superseded">superseded</span></span><span><code>/admin/uom_proposals</code> — proposal queue. Dropped from scope; admins curate UOMs directly through the panels above.</span></li>
+        <li><span class="label"><span class="pill pill-pending">pending</span></span><span><code>/admin/odoo_uom_mappings</code> — Odoo-string → canonical-name mapping table (separate from UOM variant management). Less urgent than rev 3 framed it.</span></li>
+        <li><span class="label"><span class="pill pill-pending">pending</span></span><span><code>/admin/pilot_orders</code> — queue of submitted pilot orders with sales-confirm action. Required for pilot go-live.</span></li>
+        <li><span class="label"><span class="pill pill-pending">pending</span></span><span><code>/admin/customers</code> + <code>/admin/customer_tokens</code> — Customer index, token issue/revoke. Required for pilot go-live <em>(sales needs token tooling day one).</em></span></li>
       </ul>
-      <p>All five surfaces are MVP-must. If the build slips, slip the post-pilot scope (full callsite migration, audit log, eligibility UI), not these. <strong>The five admin surfaces are what makes B's "production-grade foundation" different from A's hand-seeded approach.</strong></p>
+      <p>Three of the originally-MVP-must admin surfaces shipped (Phase A/B/C). The remaining three are still required before any pilot customer can use the Order Pad — they don't depend on the VPS cutover, but in practice the team has sequenced them after deployment.</p>
 
       <h3>Tokenized auth flow</h3>
       <ul>
@@ -1123,24 +1247,26 @@
 
     <!-- ========== OPEN QUESTIONS ========== -->
     <section class="section" id="open-questions">
-      <h2>Open Questions</h2>
+      <h2>Open Questions <span class="pill pill-revised">Revised in rev 4</span></h2>
       <ol class="steps">
-        <li><strong>Which 1–2 pilot customers?</strong> Snota or equivalent (most-painful-now) vs. satisfied-Viber-user (better signal for general uptake). Recommend at least one of each.</li>
-        <li><strong>Canonical UOM data entry budget for the broader catalogue?</strong> Pilot scope covers the ~100 SKUs the two customers actually order. Broader rollout depends on the Phase 0 Gate sponsor.</li>
-        <li><strong>Post-pilot plan for the broader "business logic in code" meta-problem?</strong> The pilot puts a dent in it (the externalized mapper at one callsite, <code>ProductCanonical</code>, the history doc + this design doc). The rest of <code>constants.rb</code>, <code>ProductCategorizer</code>, full <code>OdooUomMapper</code> callsite migration remain unowned.</li>
+        <li><strong>Which 1–2 pilot customers?</strong> &nbsp;<span class="pill pill-shipped">closed</span> &nbsp;Identified + committed.</li>
+        <li><strong>UOM data entry budget for the broader catalogue?</strong> &nbsp;<span class="pill pill-pending">deferred</span> &nbsp;Pilot scope still covers the ~100 SKUs the two customers actually order. Phase C's bulk assignment now lets one UOM be applied to many products at once, which lowers the per-product cost but not the catalogue-wide one. Broader rollout still depends on the Phase 0 sponsor.</li>
+        <li><strong>Post-pilot plan for the broader "business logic in code" meta-problem?</strong> &nbsp;<span class="pill pill-pending">open</span> &nbsp;The pilot puts a dent in it (admin-curated UOM data with audit trail via PR threads, this design doc + history doc). <code>constants.rb</code>, <code>ProductCategorizer</code>, full <code>OdooUomMapper</code> callsite externalization remain unowned.</li>
+        <li><strong>VPS hardening + GitLab self-hosted runner topology?</strong> &nbsp;<span class="pill pill-pending">new in rev 4</span> &nbsp;Backups, secrets management, CI runner location (in-VPS shared with web vs dedicated), monitoring, fail2ban / firewall posture. The 4GB / 2 vCPU shape doesn't have headroom for surprises; the deployment plan needs to be explicit about all of these before cutover.</li>
       </ol>
     </section>
 
     <!-- ========== PRECONDITIONS ========== -->
     <section class="section" id="preconditions">
-      <h2>Phase 0 / Pre-Pilot Preconditions</h2>
-      <p>The following are <em>not</em> open questions but explicit gates that must be cleared:</p>
+      <h2>Phase 0 / Pre-Pilot Preconditions <span class="pill pill-revised">Revised in rev 4</span></h2>
+      <p>Status of each gate as of 2026-06-20:</p>
       <ol class="steps">
-        <li><strong>Phase 0 Gate</strong> (sponsor + date) above.</li>
-        <li><strong>Day 1 risk test</strong> (The Assignment below).</li>
-        <li><strong>Legacy code state.</strong> <code>docs/ODOO_INTEGRATION_HISTORY.md</code> §6.3 documents that <code>OdooSyncService</code> and <code>Odoo::V2::*</code> were deleted in <code>aa0570c</code>. A current file scan still shows <code>app/services/odoo_sync_service.rb</code> and <code>app/services/odoo/v2/</code>. Resolve this contradiction before any new sync work touches those areas: either the deletion was incomplete (finish it), the files were re-added (understand why and from where), or the history doc is stale (update it).</li>
-        <li><strong>Two pilot customers identified, approached, and verbally committed.</strong></li>
-        <li><strong>One engineer allocated for the build window.</strong></li>
+        <li><strong>VPS + GitLab cutover</strong> &nbsp;<span class="pill pill-pending">pending — top-of-stack</span> &nbsp;Self-hosted GitLab and the 4GB / 2 vCPU VPS need to be provisioned and the app moved across. <em>(New in rev 4. This is the gate that's blocking the others.)</em></li>
+        <li><strong>Phase 0 Gate</strong> (sponsor + 90-day customer commitment) &nbsp;<span class="pill pill-pending">red — pending</span> &nbsp;Sequenced behind the VPS cutover.</li>
+        <li><strong>Day 1 risk test</strong> &nbsp;<span class="pill pill-pending">overtaken</span> &nbsp;The build moved faster than the customer-side test. The signal it was meant to produce — "is canonical UOM data producible at pilot scale?" — has been partly answered by Phase B/C usage: admins are adding UOMs through the UI and we can see the shape working at small scale. A formal 50-row test on the real pilot customer is still worth doing once the Order Pad has somewhere to point.</li>
+        <li><strong>Legacy code state.</strong> &nbsp;<span class="pill pill-shipped">closed</span> &nbsp;Drop-Solidus shipped 2026-06-06; the slim in-repo <code>Spree::*</code> models are now load-bearing. The rev 3 contradiction (history doc said files were deleted, file scan said otherwise) is resolved.</li>
+        <li><strong>Two pilot customers identified, approached, and verbally committed.</strong> &nbsp;<span class="pill pill-shipped">closed</span></li>
+        <li><strong>One engineer allocated for the build window.</strong> &nbsp;<span class="pill pill-shipped">closed</span> &nbsp;Implicitly cleared by Phase A/B/C shipping.</li>
       </ol>
     </section>
 
@@ -1185,17 +1311,17 @@
 
     <!-- ========== DEPENDENCIES ========== -->
     <section class="section" id="dependencies">
-      <h2>Dependencies</h2>
+      <h2>Dependencies <span class="pill pill-revised">Revised in rev 4</span></h2>
 
       <h3>Pre-pilot</h3>
-      <p>Phase 0 Gate, Day 1 risk test, legacy code state resolution, pilot customer commitment, engineer allocation.</p>
+      <p>VPS + GitLab cutover (new top blocker), Phase 0 Gate, Day 1 risk test against committed pilot customer.</p>
 
       <h3>During build</h3>
       <ul>
-        <li>New work should match the slim-model patterns introduced in the drop-solidus refactor in <code>app/models/spree/</code>.</li>
-        <li>All new admin work goes through new admin surfaces, not the dropped <code>solidus_admin</code> engine.</li>
+        <li>New work matches the slim-model patterns introduced in drop-solidus (in <code>app/models/spree/</code>); these are now the only models in play.</li>
+        <li>All new admin work goes through the consolidated <code>/admin</code> layout introduced in Phase A (<code>spree/admin/dashboard.html.erb</code>); the legacy flat <code>_nav.html.erb</code> is gone.</li>
         <li>Every business-rule encoding decision produces a <code>docs/</code> markdown entry in the style of history doc §8.</li>
-        <li>Migration script for ghost variant cleanup runs on staging-DB dry-run first; production execution gated by env var with kill-switch.</li>
+        <li>Ghost variant cleanup is per-product through the Phase B soft-delete UI; no destructive migration script needed.</li>
       </ul>
 
       <h3>Post-pilot</h3>
@@ -1205,15 +1331,24 @@
     <!-- ========== ASSIGNMENT ========== -->
     <section class="section" id="assignment">
       <h2>The Assignment</h2>
-      <p class="lead"><strong>Within one week, run the Day 1 risk test.</strong></p>
 
-      <p>Pick one likely pilot customer. The risk test uses Odoo <code>sale.order</code> filtered by partner as the data source. Note this is a <em>proxy</em> for customer intent — Odoo <code>sale.order</code> contains what sales transcribed, not what the customer originally asked via Viber. The Viber DMs are not extractable. The proxy is acceptable for this test because the goal is to evaluate whether canonical data shape is <em>producible</em>, not to measure transcription error directly.</p>
+      <div class="status-banner banner-yellow">
+        <span class="icon"></span>
+        <div class="body">
+          <div class="title">Status as of 2026-06-20 · Open — overtaken</div>
+          The Day 1 risk test was framed as the cheapest possible falsification of the whole pilot scope. Twelve days later, Phase B/C has shipped and admins are entering UOM data through the UI — so we have small-scale signal that the canonical data shape is producible. A formal 50-row test against an actual pilot customer remains the right next thing to do before the Order Pad ships, partly to validate the customer's reorder shortlist and partly to surface any product categories where <code>uom_label</code> conventions need clean-up.
+        </div>
+      </div>
 
-      <p>Try to hand-seed a clean set of <code>ProductCanonical</code>-shaped rows covering the customer's top 50 SKUs. For each, record:</p>
+      <p class="lead"><strong>Run the Day 1 risk test against one committed pilot customer before the Order Pad ships.</strong></p>
+
+      <p>Pick one of the two committed pilot customers. The risk test uses Odoo <code>sale.order</code> filtered by partner as the data source. Note this is a <em>proxy</em> for customer intent — Odoo <code>sale.order</code> contains what sales transcribed, not what the customer originally asked via Viber. The Viber DMs are not extractable. The proxy is acceptable for this test because the goal is to evaluate whether the data shape is <em>producible</em> and the reorder shortlist is the right size, not to measure transcription error directly.</p>
+
+      <p>Use the Phase B/C admin UI directly. For each of the customer's top 50 SKUs, work through the per-product UOM panel at <code>/admin/odoo/mappings/products/:id</code>:</p>
       <ul>
-        <li><code>name</code> (product name)</li>
-        <li><code>uom_options[]</code> (array of canonical UOMs with <code>{name, base_unit, conversion_factor, price_variant_id}</code>)</li>
-        <li>The per-UOM price source (which <code>Spree::Variant.id</code> to point <code>price_variant_id</code> at)</li>
+        <li>Open the product. Add each UOM the customer orders in (CTN 24, BOX 12, PCS, etc.) via the panel.</li>
+        <li>Set the <code>uom_label</code> for display (e.g. <em>"CTN 6 × 10 × 50g"</em>) and per-variant SKU + price.</li>
+        <li>Note any UOM the customer uses that isn't in the 13 seeded option values — that's a candidate to add to the seed list, not a per-product one-off.</li>
       </ul>
 
       <p>Use a spreadsheet, not code. The signal that matters is the <em>quality</em> of the data flow:</p>
@@ -1245,10 +1380,10 @@
       <ol class="steps">
         <li><strong>6–8 week timeline is tight for the fully-spec'd B.</strong> The doc now estimates 6–10 weeks. Week-by-week breakdown against deliverables is not in this design doc; produce one at engineering kickoff. If the breakdown does not fit, drop scope per the explicit "Reviewer Concerns" priorities below.</li>
         <li><strong>Synthetic <code>Spree::User</code> edge cases beyond what's specified.</strong> This design enumerates the obvious ones (email, password, mail-suppression scope, admin-view filtering). Solidus surfaces <em>not</em> enumerated (address book pollution, payment methods, future Solidus version upgrades) will surface as edge cases during build. Engineering should enumerate Solidus surfaces in week 1 of the build and revise this design if any are blockers.</li>
-        <li><strong><code>UomSync</code> dual-write cutover risk.</strong> The cutover plan describes weeks 1–5 but does not address what happens if the dual-write produces divergent results between legacy <code>Spree::Variant</code> rows and new <code>uom_proposals</code> rows mid-pilot. Recommend adding an automated reconciliation alert (read both data sets nightly, flag products where the shapes disagree).</li>
+        <li><strong><code>UomSync</code> dual-write cutover risk.</strong> &nbsp;<span class="pill pill-superseded">resolved</span> &nbsp;The dual-write was abandoned in the as-built shape; UOMs are admin-curated. The reconciliation alert is no longer needed.</li>
         <li><strong><code>OdooUomMapper</code> callsite migration.</strong> Pilot scopes the DB-backed path to one callsite (<code>UomSync</code>). Full migration is post-pilot. Engineering should produce the callsite enumeration in week 1; if more than 3 callsites exist and any is in a hot sync path, the externalization scope may need to expand.</li>
         <li><strong>Phase 0 Gate "Yellow path" enforcement.</strong> The Yellow path adds a week-4 checkpoint with downgrade-to-A authority. <em>Who has that authority?</em> The design doc doesn't name it. Recommend the engineer + the founder + the Phase 0 sponsor jointly call the checkpoint, with the sponsor having final downgrade authority.</li>
-        <li><strong>Scope priority for drops if the timeline slips.</strong> If engineering kickoff confirms the 6–10 week range is unachievable, drop in this order: (a) full destructive ghost-variant cleanup (keep feature flag off forever, defer to post-pilot); (b) <code>/admin/uom_proposals</code> UI (use Rails console for proposal review during pilot); (c) <code>OdooUomMapping</code> admin UI (keep DB table, do admin via console); (d) <code>ProductCanonical</code> admin UI (Rails console). Each drop moves a piece of B back toward A's per-customer hand-seeding shape while keeping the customer-facing Order Pad UX identical.</li>
+        <li><strong>Scope priority for drops if the timeline slips.</strong> &nbsp;<span class="pill pill-revised">overtaken</span> &nbsp;The destructive ghost-variant cleanup and <code>uom_proposals</code> UI were both dropped (admins curate UOMs directly). The remaining drop priorities, if the customer-facing build slips: (a) <code>OdooUomMapping</code> admin UI (DB table only, console for admin); (b) <code>/admin/pilot_orders</code> UI (Rails console for queue review); (c) <code>/admin/customer_tokens</code> UI (Rails console for issue/revoke). The customer-facing Order Pad UX stays identical.</li>
       </ol>
     </section>
 
@@ -1270,7 +1405,7 @@
     </section>
 
     <footer class="endnote">
-      <div>Day Food B2B Pilot · Design Doc rev 3 · 2026-06-08</div>
+      <div>Day Food B2B Pilot · Design Doc rev 4 · 2026-06-20 (rev 3: 2026-06-08)</div>
       <div style="margin-top:6px;">Generated by <code>/office-hours</code> · Branch <code>production</code> · Repo <code>dayfood-mv/dayfood-catalogue</code></div>
     </footer>
 
